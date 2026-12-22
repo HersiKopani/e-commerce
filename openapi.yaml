@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: E-commerce API
+  version: 1.0.0
+  description: Advanced Web Programming starter project. Products are complete; students add the other tables.
+servers:
+  - url: /api/v1
+security: [] # no login yet
+tags:
+  - name: Products
+
+paths:
+  /products:
+    get:
+      tags: [Products]
+      summary: List products
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - { name: categoryId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: minPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: number, minimum: 0 } }
+        - name: sort
+          in: query
+          description: "- means descending"
+          schema: { type: string, default: id, enum: [id, -id, name, -name, price, -price, stock, -stock] }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page of products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Product" } }
+                  meta: { $ref: "#/components/schemas/Meta" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Products]
+      summary: Create a product
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewProduct" } } }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location: { description: URL of the new product, schema: { type: string } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+
+  /products/stats:
+    get:
+      tags: [Products]
+      summary: Number of products, stock and average price per category
+      responses:
+        "200":
+          description: One row per category
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    category: { type: string, example: Laptops }
+                    products: { type: integer, example: 2 }
+                    totalStock: { type: integer, example: 17 }
+                    averagePrice: { type: [number, "null"], example: 1199.45 }
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Products]
+      summary: Get one product
+      responses:
+        "200":
+          description: The product
+          content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Products]
+      summary: Update some fields of a product
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductPatch" } } }
+      responses:
+        "200":
+          description: The updated product
+          content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+    delete:
+      tags: [Products]
+      summary: Delete a product
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 }, example: 1 }
+    Search: { name: q, in: query, description: Text to search for, schema: { type: string } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+
+  responses:
+    BadRequest:
+      description: The request is not valid
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    NotFound:
+      description: The id does not exist
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Conflict:
+      description: Duplicate value, or still used by other rows
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    UnsupportedMediaType:
+      description: The body is not JSON
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+
+  schemas:
+    Problem:
+      type: object
+      description: Every error has this shape (RFC 9457)
+      properties:
+        type: { type: string, example: about:blank }
+        title: { type: string, example: Bad Request }
+        status: { type: integer, example: 400 }
+        detail: { type: string, example: Request validation failed }
+        instance: { type: string, example: /api/v1/example }
+        errors:
+          type: array
+          description: Only for validation errors
+          items:
+            type: object
+            properties:
+              in: { type: string, enum: [params, query, body] }
+              field: { type: string, example: name }
+              message: { type: string, example: At least 2 characters }
+    Meta:
+      type: object
+      properties:
+        page: { type: integer, example: 1 }
+        limit: { type: integer, example: 10 }
+        total: { type: integer, example: 8 }
+        pages: { type: integer, example: 1 }
+    Product:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        sku: { type: string, example: LAP-001 }
+        name: { type: string, example: UltraBook 14 }
+        description: { type: string }
+        price: { type: number, example: 899 }
+        stock: { type: integer, example: 12 }
+        categoryId: { type: integer, example: 1 }
+        categoryName: { type: string, example: Laptops }
+        createdAt: { type: string, format: date-time }
+    NewProduct:
+      type: object
+      required: [categoryId, sku, name, price]
+      additionalProperties: false
+      properties:
+        categoryId: { type: integer, minimum: 1, example: 3 }
+        sku: { type: string, pattern: "^[A-Z]{3}-\\d{3}$", example: ACC-010 }
+        name: { type: string, minLength: 2, maxLength: 100, example: HD Webcam }
+        description: { type: string, maxLength: 1000, default: "", example: 1080p with microphone }
+        price: { type: number, minimum: 0.01, maximum: 999999.99, multipleOf: 0.01, example: 49.99 }
+        stock: { type: integer, minimum: 0, maximum: 1000000, default: 0, example: 20 }
+    ProductPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        categoryId: { type: integer, minimum: 1 }
+        sku: { type: string, pattern: "^[A-Z]{3}-\\d{3}$" }
+        name: { type: string, minLength: 2, maxLength: 100 }
+        description: { type: string, maxLength: 1000 }
+        price: { type: number, minimum: 0.01, maximum: 999999.99, multipleOf: 0.01 }
+        stock: { type: integer, minimum: 0, maximum: 1000000 }
+      example: { price: 799.5, stock: 10 }

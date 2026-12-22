@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>E-commerce API</title>
+  </head>
+  <body>
+    <h1>E-commerce API</h1>
+    <p><a href="/docs">API documentation (Swagger UI)</a></p>
+    <h2>Products</h2>
+    <p id="status">Loading...</p>
+    <ul id="products"></ul>
+    <script type="module">
+      const status = document.querySelector("#status");
+      try {
+        const res = await fetch("/api/v1/products?limit=100");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`); // fetch does not throw on 4xx/5xx
+        const { data, meta } = await res.json();
+        for (const product of data) {
+          const li = document.createElement("li");
+          // textContent, not innerHTML: text from users never becomes HTML
+          li.textContent = `${product.name} - ${product.price.toFixed(2)} EUR (${product.stock} in stock)`;
+          document.querySelector("#products").append(li);
+        }
+        status.textContent = `${meta.total} products`;
+      } catch (err) {
+        status.textContent = `Could not load products: ${err.message}`;
+      }
+    </script>
+  </body>
+</html>
